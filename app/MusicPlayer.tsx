@@ -5,15 +5,41 @@
 import {
   Pause,
   Play,
+  SkipBack,
+  SkipForward,
   SpeakerHigh,
 } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
 
-const TRACK_LENGTH = 16;
+const SUNNY_WALK_LENGTH = 16;
+const DEFAULT_VOLUME = 0.38;
+const radioTracks = [
+  {
+    title: "萝卜狗的晴天散步",
+    english: "RADDIE SUNNY WALK",
+    art: "/assets/home/radio/raddie-ip-avatar-meadow-v2.png",
+    audio: null,
+    length: SUNNY_WALK_LENGTH,
+  },
+  {
+    title: "萝卜狗的暖风卡农",
+    english: "WARM WIND CANON",
+    art: "/assets/home/radio/warm-wind-canon-cover.png",
+    audio: "/assets/home/radio/warm-wind-canon.m4a",
+    length: 64 * 60 / 84,
+  },
+  {
+    title: "萝卜狗的月光摇篮曲",
+    english: "MOONLIGHT LULLABY",
+    art: "/assets/home/radio/moonlight-lullaby-cover.png",
+    audio: "/assets/home/radio/moonlight-lullaby.m4a",
+    length: 48 * 60 / 54,
+  },
+] as const;
 
 function createSunnyWalkLoop() {
   const sampleRate = 16000;
-  const sampleCount = sampleRate * TRACK_LENGTH;
+  const sampleCount = sampleRate * SUNNY_WALK_LENGTH;
   const buffer = new ArrayBuffer(44 + sampleCount * 2);
   const view = new DataView(buffer);
   const writeText = (offset: number, value: string) => {
@@ -81,32 +107,81 @@ function createSunnyWalkLoop() {
 
 export function MusicPlayer() {
   const audioRef = useRef<HTMLAudioElement>(null);
+  const sunnyWalkSource = useRef<string | null>(null);
+  const playback = useRef({ wanted: false, request: 0 });
+  const [trackIndex, setTrackIndex] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
-  const [volume, setVolume] = useState(0.38);
+  const [duration, setDuration] = useState<number | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [volume, setVolume] = useState(DEFAULT_VOLUME);
+  const track = radioTracks[trackIndex];
+  const trackLength = duration ?? track.length;
 
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio) return;
+    const session = playback.current;
     const url = URL.createObjectURL(createSunnyWalkLoop());
+    sunnyWalkSource.current = url;
     audio.src = url;
-    audio.volume = 0.38;
+    audio.volume = DEFAULT_VOLUME;
     audio.load();
     return () => {
+      session.request++;
+      session.wanted = false;
       audio.pause();
       audio.removeAttribute("src");
+      audio.load();
       URL.revokeObjectURL(url);
+      sunnyWalkSource.current = null;
     };
   }, []);
 
-  const togglePlayback = async () => {
+  const play = (audio: HTMLAudioElement) => {
+    const session = playback.current;
+    const request = ++session.request;
+    session.wanted = true;
+    setFailed(false);
+    // Call within the click handler so mobile browsers retain the user gesture.
+    void audio.play().catch(() => {
+      if (request !== session.request) return;
+      session.wanted = false;
+      setPlaying(false);
+      setFailed(true);
+    });
+  };
+
+  const togglePlayback = () => {
     const audio = audioRef.current;
     if (!audio || !audio.src) return;
-    if (audio.paused) {
-      await audio.play();
-    } else {
+    if (playback.current.wanted) {
+      playback.current.request++;
+      playback.current.wanted = false;
       audio.pause();
+    } else {
+      if (audio.error) audio.load();
+      play(audio);
     }
+  };
+
+  const skipTrack = (direction: -1 | 1) => {
+    const nextIndex = (trackIndex + direction + radioTracks.length) % radioTracks.length;
+    const next = radioTracks[nextIndex];
+    const audio = audioRef.current;
+    const source = next.audio ?? sunnyWalkSource.current;
+    if (!audio || !source) return;
+    const resume = playback.current.wanted;
+    playback.current.request++;
+    audio.pause();
+    setTrackIndex(nextIndex);
+    setFailed(false);
+    setPlaying(false);
+    setCurrentTime(0);
+    setDuration(null);
+    audio.src = source;
+    audio.load();
+    if (resume) play(audio);
   };
 
   return (
@@ -114,26 +189,43 @@ export function MusicPlayer() {
       <audio
         ref={audioRef}
         loop
-        preload="auto"
+        preload="metadata"
         onPlay={() => setPlaying(true)}
         onPause={() => setPlaying(false)}
+        onLoadedMetadata={(event) => {
+          const length = event.currentTarget.duration;
+          if (Number.isFinite(length) && length > 0) setDuration(length);
+        }}
+        onError={() => {
+          playback.current.wanted = false;
+          setPlaying(false);
+          setFailed(true);
+        }}
         onTimeUpdate={(event) => setCurrentTime(event.currentTarget.currentTime)}
       />
 
-      <div className="music-player-banner">
-        <strong>萝卜狗的晴天散步</strong>
-        <small>RADDIE SUNNY WALK</small>
+      <img
+        className="music-player-art"
+        src={track.art}
+        width={240}
+        height={240}
+        alt={`《${track.title}》专辑封面`}
+        decoding="async"
+      />
+      <div className="music-player-copy" aria-live="polite" aria-atomic="true">
+        <span>{failed ? "播放失败，请重试" : "NOW PLAYING"}</span>
+        <strong>{track.title}</strong>
+        <small>{track.english}</small>
       </div>
-      <div className="music-player-transport">
-        <img className="music-player-art" src="/assets/home/radio/raddie-ip-avatar.png" width={240} height={240} alt="《萝卜狗的晴天散步》专辑封面" decoding="async" />
-        <div className="music-player-controls">
+      <div className="music-player-controls">
           <input
             className="music-player-progress"
             type="range"
             min="0"
-            max={TRACK_LENGTH}
+            max={trackLength}
             step="0.1"
-            value={Math.min(currentTime, TRACK_LENGTH)}
+            value={Math.min(currentTime, trackLength)}
+            disabled={duration === null}
             onChange={(event) => {
               const nextTime = Number(event.target.value);
               setCurrentTime(nextTime);
@@ -148,7 +240,7 @@ export function MusicPlayer() {
               type="range"
               min="0"
               max="1"
-              step="0.05"
+              step="0.01"
               value={volume}
               onChange={(event) => {
                 const nextVolume = Number(event.target.value);
@@ -157,14 +249,21 @@ export function MusicPlayer() {
               }}
             />
           </label>
-        </div>
+      </div>
+      <div className="music-player-transport" role="group" aria-label="播放控制">
+        <button type="button" aria-label="上一首" onClick={() => skipTrack(-1)}>
+          <SkipBack weight="fill" aria-hidden="true" />
+        </button>
         <button
           type="button"
           className="music-player-toggle"
-          onClick={togglePlayback}
           aria-label={playing ? "暂停音乐" : "播放音乐"}
+          onClick={togglePlayback}
         >
-          {playing ? <Pause weight="fill" /> : <Play weight="fill" />}
+          {playing ? <Pause weight="fill" aria-hidden="true" /> : <Play weight="fill" aria-hidden="true" />}
+        </button>
+        <button type="button" aria-label="下一首" onClick={() => skipTrack(1)}>
+          <SkipForward weight="fill" aria-hidden="true" />
         </button>
       </div>
     </div>
