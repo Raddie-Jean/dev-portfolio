@@ -61,6 +61,8 @@ export const labProjects: LabProject[] = [
     reflection: "回看这个早期概念，最有价值的不是界面数量，而是把抽象感受变成可操作参数的尝试；这也成为后来做 AI 工具时的重要方法。",
     process: ["访谈并记录振动感知差异", "把波形和节奏映射为编辑参数", "验证创作、预览与交付路径"],
     outcomes: ["高保真 App 原型", "触感编辑器", "研究与实验记录"],
+    demoHref: "/demos/hapopus/index.html?screen=editor",
+    demoViewport: { width: 460, height: 760 },
     phoneScreens: [
       { src: "/assets/lab/phone-screens/hapopus/home.png", label: "首页" },
       { src: "/assets/lab/phone-screens/hapopus/editor.png", label: "拼接振动" },
