@@ -19,6 +19,7 @@ export type MobileDemoProject = {
   title: string;
   label: string;
   videoSrc: string;
+  poster?: string;
 };
 
 export function VideoWorkPreview({
@@ -140,6 +141,7 @@ export function MobileDemoPreview({
             <video
               key={active.videoSrc}
               src={active.videoSrc}
+              poster={active.poster}
               title={active.title}
               autoPlay
               muted

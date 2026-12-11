@@ -134,8 +134,9 @@ const motionActivities = [
     id: "daily-lazcash",
     title: "Daily LazCash",
     label: "RESEARCH ASSISTANT",
-    src: "/assets/work-media/daily-lazcash/daily-lazcash-demo.mp4",
-    background: "/assets/work-media/daily-lazcash/daily-lazcash-sky-background.png",
+    src: "/assets/work-media/daily-lazcash/daily-lazcash-playback.mp4",
+    poster: "/assets/work-media/daily-lazcash/daily-lazcash-poster.webp",
+    background: "/assets/work-media/daily-lazcash/daily-lazcash-sky-background.webp",
   },
 ] as const;
 
@@ -150,7 +151,8 @@ const mobileDemoProjects = [
     id: "daily-lazcash",
     title: "Daily LazCash",
     label: "RESEARCH ASSISTANT",
-    videoSrc: "/assets/work-media/daily-lazcash/daily-lazcash-demo.mp4",
+    videoSrc: "/assets/work-media/daily-lazcash/daily-lazcash-playback.mp4",
+    poster: "/assets/work-media/daily-lazcash/daily-lazcash-poster.webp",
   },
   {
     id: "red-packet-rain",
